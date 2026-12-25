@@ -33,6 +33,7 @@ Pin direct dependencies to exact versions in `pyproject.toml`, and commit `uv.lo
 
 Sections 7 and 8 of the design explain these.
 
+- **Layers:** route, service or LangGraph graph, client. Routes only handle the request and response. Only clients call Claude or the backend, so tests can replace them with fakes. There is no repository layer, because there is no database.
 - **Only the backend calls this service.** It has no database access, and it never receives the user's ID, name, email address or session token.
 - **Text arrives redacted.** Keep placeholders such as `[PHONE_1]` unchanged.
 - **Tools can read and create drafts, never save.** No tool accepts a user ID.
