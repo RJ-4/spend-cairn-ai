@@ -44,6 +44,15 @@ On every push, GitHub runs the tests and fails if they cover less than 80% of th
 uv run pytest --cov
 ```
 
+GitHub also scans the code with [Semgrep](https://semgrep.dev/docs/) and the packages in `uv.lock` with [Trivy](https://trivy.dev/). A high or critical finding fails the run (SEC-7). Both use current rules and vulnerability lists, so a run can fail although nothing here changed. To run the same scans here (the second needs Trivy installed):
+
+```
+uvx semgrep@1.190.0 scan --config p/default --metrics=off --strict
+trivy fs --scanners vuln --severity HIGH,CRITICAL --include-dev-deps --exit-code 1 .
+```
+
+Semgrep prints findings of every level, and findings alone do not fail it. `--strict` makes it fail when it cannot parse a file or a rule times out. Files over 1 MB are skipped either way. In CI, a later step fails the run on `ERROR`, `HIGH` and `CRITICAL`.
+
 ## Memory
 
 The service has a limit of 400 MB on the server ([design 1.2](https://github.com/RJ-4/spend-cairn/blob/main/docs/technical-design.md#12-memory)). First figure, measured on 24 December 2026:

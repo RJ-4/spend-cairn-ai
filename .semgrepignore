@@ -1,0 +1,2 @@
+# By default Semgrep skips folders such as tests/. This file has no patterns,
+# so they are scanned too.
