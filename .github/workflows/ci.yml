@@ -7,6 +7,43 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.5
+          require-checksums: true
+
+      # Fails if uv.lock no longer matches pyproject.toml.
+      - name: Install the locked packages
+        run: uv sync --locked
+
+      # Fails if a test fails or coverage is below the minimum in pyproject.toml.
+      - name: Run the tests with coverage
+        run: uv run pytest --cov --cov-report=term-missing --cov-report=html:build/coverage --junitxml=build/test-results.xml
+
+      # The two steps below also run after a failure, when the report is needed most.
+      - name: Show coverage in the run's summary
+        if: ${{ !cancelled() }}
+        run: uv run coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Publish the test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: build/
+          retention-days: 14
+
   secrets:
     name: Check for secrets
     runs-on: ubuntu-latest
