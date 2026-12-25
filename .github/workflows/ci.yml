@@ -44,6 +44,71 @@ jobs:
           path: build/
           retention-days: 14
 
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The digest fixes the exact image. Change it together with the version.
+      SEMGREP_IMAGE: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Prints every finding and saves them to a file. The next step decides what fails.
+      # Without --strict the scan passes when it cannot parse a file or a rule times out.
+      # --verbose names the file that failed.
+      - name: Scan the code
+        run: |
+          docker run --rm --volume "$PWD:/src" --workdir /src \
+            "$SEMGREP_IMAGE" semgrep scan --config p/default --metrics=off --strict --verbose --disable-version-check \
+            --json-output=semgrep.json
+
+      # Rules use ERROR, HIGH or CRITICAL for what must stop the build (SEC-7). Semgrep's
+      # --severity option cannot select the last two, so the check is made here. A level
+      # that is not in the list fails too.
+      - name: Fail on high and critical findings
+        run: |
+          blocking=$(jq -r '.results[]
+            | select(.extra.severity | IN("INFO", "LOW", "WARNING", "MEDIUM") | not)
+            | "\(.extra.severity) \(.path):\(.start.line) \(.check_id)"' semgrep.json)
+          if [ -n "$blocking" ]; then
+            echo "$blocking"
+            exit 1
+          fi
+
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TRIVY_VERSION: 0.77.0
+      # From the checksums file of that release. Change both together.
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Downloaded and checked here instead of using Trivy's GitHub Action, whose
+      # versions were replaced with harmful ones in March 2026.
+      - name: Install Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          file="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${file}"
+          echo "${TRIVY_SHA256}  ${file}" | sha256sum --check
+          tar -xzf "$file" trivy
+
+      # Development packages are included because they run on the build machine.
+      - name: Scan the dependencies
+        run: >
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --severity HIGH,CRITICAL --include-dev-deps
+          --exit-code 1 --no-progress --disable-telemetry --skip-version-check .
+
   secrets:
     name: Check for secrets
     runs-on: ubuntu-latest

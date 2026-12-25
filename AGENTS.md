@@ -26,6 +26,7 @@ The code runs from this folder. There is no package to build.
 | All tests | `uv run pytest` |
 | All tests with the 80% check, as in CI | `uv run pytest --cov` |
 | One test | `uv run pytest tests/test_health.py::test_health_returns_up` |
+| Scan the code with Semgrep | `uvx semgrep@1.190.0 scan --config p/default --metrics=off --strict` |
 | Memory at rest | `uv run python scripts/measure_memory.py` |
 
 Pin direct dependencies to exact versions in `pyproject.toml`, and commit `uv.lock`.
