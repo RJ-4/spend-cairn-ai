@@ -2,7 +2,7 @@
 
 The AI service of [SpendCairn](https://github.com/RJ-4/spend-cairn), a personal expense tracker for users in India. A user logs in, records expenses, and sees what they really spent, separately from money they paid for others and expect back.
 
-**Status:** no code yet. Instructions for running and testing it will be added with the first version. The AI features come in later releases.
+**Status:** a skeleton. It has a health endpoint and loads LangGraph and the Claude library, but has no features. The AI features come in later releases.
 
 ## What it will do
 
@@ -14,6 +14,49 @@ Only the [backend](https://github.com/RJ-4/spend-cairn-api) calls this service. 
 ## Technology
 
 Python 3.13, FastAPI, LangGraph and the Claude API.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/). It downloads Python 3.13 and the packages on the first run. No key or account is needed.
+
+```
+git clone https://github.com/RJ-4/spend-cairn-ai.git
+cd spend-cairn-ai
+uv run uvicorn spend_cairn_ai.main:app
+```
+
+Then open <http://127.0.0.1:8000/health>. It answers `{"status":"UP"}`. Stop the service with Ctrl+C.
+
+It listens only on this PC. There are no `/docs` pages, and LangSmith tracing is off even if your PC has `LANGSMITH_*` or `LANGCHAIN_*` variables set.
+
+## Test it
+
+```
+uv run pytest
+uv run pytest tests/test_health.py::test_health_returns_up
+```
+
+The first command runs all tests, the second only one. They make no calls outside your PC.
+
+## Memory
+
+The service has a limit of 400 MB on the server ([design 1.2](https://github.com/RJ-4/spend-cairn/blob/main/docs/technical-design.md#12-memory)). First figure, measured on 24 December 2026:
+
+| At rest, one process | Median of 5 runs | Highest |
+|---|---|---|
+| In RAM (working set) | 140 MiB | 143 MiB |
+| Not shared with other processes (USS) | 123 MiB | 125 MiB |
+| Reserved for the process (private bytes) | 129 MiB | 131 MiB |
+
+This is Windows 11 on x86_64, not the Linux ARM server, so measure again there. It also has no features yet: the Claude client, chats and tracing will add memory.
+
+To repeat it, free port 8000 and run:
+
+```
+uv run python scripts/measure_memory.py
+```
+
+Each run starts a new server, calls `/health`, waits 10 seconds, reads the memory of the server process and stops it. On Windows the virtual environment also keeps a small launcher process of about 6 MiB, which is not counted.
 
 ## Documents
 

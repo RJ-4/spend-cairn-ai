@@ -6,11 +6,28 @@ Instructions for coding agents working on `spend-cairn-ai`, the AI service of Sp
 
 ## Status and layout
 
-No code yet. In R1 the service has no features and only loads its libraries, to test memory. Categorization comes in R3 and chat in R4. Replace this section with the real layout when the first code is added.
+A skeleton: a health endpoint, with LangGraph and the Claude library loaded but unused. In R1 the service has no features. Categorization comes in R3 and chat in R4.
+
+| Path | Contents |
+|---|---|
+| `spend_cairn_ai/main.py` | The FastAPI app and `GET /health` |
+| `spend_cairn_ai/tracing.py` | Keeps LangSmith tracing off |
+| `tests/` | pytest tests. `conftest.py` has the shared helper. |
+| `scripts/measure_memory.py` | Measures memory at rest. The figures are in `README.md`. |
+
+The code runs from this folder. There is no package to build.
 
 ## Commands
 
-None yet. Add the commands to install, run, run all tests and run one test with the first code. Use `uv` for Python and packages.
+| Task | Command |
+|---|---|
+| Install | `uv sync` |
+| Run on port 8000 | `uv run uvicorn spend_cairn_ai.main:app` |
+| All tests | `uv run pytest` |
+| One test | `uv run pytest tests/test_health.py::test_health_returns_up` |
+| Memory at rest | `uv run python scripts/measure_memory.py` |
+
+Pin direct dependencies to exact versions in `pyproject.toml`, and commit `uv.lock`.
 
 ## Rules for this code
 
@@ -22,12 +39,15 @@ Sections 7 and 8 of the design explain these.
 - **Totals come from the backend.** The model refers to the card and does not calculate.
 - **Conversations:** only add to them, never edit earlier content. Put today's date in the user message, not in the system prompt.
 - **Claude API:** the model name comes from configuration. Section 7 of the design lists the settings that matter. Check the stop reason before reading an answer.
-- **LangSmith:** tracing is off by default. For real users, send only what section 8.5 of the design allows.
+- **LangSmith:** tracing is off by default. For real users, send only what section 8.5 of the design allows. `LANGSMITH_GATEWAY` is separate from tracing and sends Claude calls through LangSmith, so pass `base_url` explicitly when creating the Claude client: it wins over the variable.
 - **Memory:** the service has a 400 MB limit, so use one process and think before adding a large library.
+- **Docstrings:** every module, class and function has one, private and test ones too, in Google style. Say the purpose and use `Args:`, `Returns:` and `Raises:`. If nothing is raised, write "Raises: Nothing."
 
 ## Testing
 
 - Normal tests use a fake AI provider and a fake LangSmith. They never call the real ones.
+- To check what the app loads or sends at startup, use the `run_python` fixture. It starts a new process without this PC's Claude and LangSmith variables, because the test process has already imported too much.
+- `tests/test_tracing.py` has the fake LangSmith, a local server. A test that expects nothing to arrive needs a partner that proves something would.
 - Accuracy tests in `evals/` cost money. Run them only when the prompt or model changes, and ask the owner first. Use made-up data only.
 
 ## Keeping this file current
