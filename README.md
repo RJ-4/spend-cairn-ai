@@ -38,6 +38,12 @@ uv run pytest tests/test_health.py::test_health_returns_up
 
 The first command runs all tests, the second only one. They make no calls outside your PC.
 
+On every push, GitHub runs the tests and fails if they cover less than 80% of the lines in `spend_cairn_ai/`. Each run has the report as a download. To run the same check here:
+
+```
+uv run pytest --cov
+```
+
 ## Memory
 
 The service has a limit of 400 MB on the server ([design 1.2](https://github.com/RJ-4/spend-cairn/blob/main/docs/technical-design.md#12-memory)). First figure, measured on 24 December 2026:
