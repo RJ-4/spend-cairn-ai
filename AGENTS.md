@@ -13,6 +13,7 @@ A skeleton: a health endpoint, with LangGraph and the Claude library loaded but 
 | `spend_cairn_ai/main.py` | The FastAPI app and `GET /health` |
 | `spend_cairn_ai/tracing.py` | Keeps LangSmith tracing off |
 | `tests/` | pytest tests. `conftest.py` has the shared helper. |
+| `.github/` | CI, the Release button (`release.yml`, which calls `ci.yml`), and the script that works out version numbers, with its test |
 | `scripts/measure_memory.py` | Measures memory at rest. The figures are in `README.md`. |
 | `Dockerfile`, `.dockerignore` | The server image. CI builds, starts and scans it. Docker is not needed on the PC. |
 
@@ -28,6 +29,7 @@ The code runs from this folder. There is no package to build.
 | All tests with the 80% check, as in CI | `uv run pytest --cov` |
 | One test | `uv run pytest tests/test_health.py::test_health_returns_up` |
 | Scan the code with Semgrep | `uvx semgrep@1.190.0 scan --config p/default --metrics=off --strict` |
+| Test the version script of releases, in Git Bash | `bash .github/scripts/test_next_version.sh` |
 | Memory at rest | `uv run python scripts/measure_memory.py` |
 
 Pin direct dependencies to exact versions in `pyproject.toml`, and commit `uv.lock`.
@@ -45,6 +47,7 @@ Sections 7 and 8 of the design explain these.
 - **Claude API:** the model name comes from configuration. Section 7 of the design lists the settings that matter. Check the stop reason before reading an answer.
 - **LangSmith:** tracing is off by default. For real users, send only what section 8.5 of the design allows. `LANGSMITH_GATEWAY` is separate from tracing and sends Claude calls through LangSmith, so pass `base_url` explicitly when creating the Claude client: it wins over the variable.
 - **Server image:** it gets only `pyproject.toml`, `uv.lock` and `spend_cairn_ai/`. A new file or folder that the service needs goes into both `Dockerfile` and `.dockerignore`.
+- **Releases:** `release.yml` stores the image that `ci.yml` built and checked, so never build a second one for it. Keep `--provenance=false`, or ECR may count extra entries among the images it keeps. `.github/scripts/` is the same in `spend-cairn-api`: change both.
 - **Memory:** the service has a 400 MB limit, so use one process and think before adding a large library.
 - **Docstrings:** every module, class and function has one, private and test ones too, in Google style. Say the purpose and use `Args:`, `Returns:` and `Raises:`. If nothing is raised, write "Raises: Nothing."
 

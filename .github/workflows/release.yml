@@ -1,0 +1,100 @@
+# Stores a new version of the server image in ECR, when the owner presses "Run workflow"
+# (design section 11 and decision 0003 in spend-cairn).
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: Kind of release
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: read
+
+# One release at a time, so that two cannot take the same number.
+concurrency:
+  group: release
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+    with:
+      keep-image: true
+
+  # Runs only when every check passed. Otherwise nothing is stored and no number is used.
+  publish:
+    name: Store the image
+    needs: checks
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      # To tag the released commit.
+      contents: write
+      # To sign in to AWS without a stored key.
+      id-token: write
+    env:
+      AWS_REGION: ap-south-1
+      REPOSITORY: spend-cairn-ai
+    steps:
+      # A step and not a condition on the job, so that a run on another branch still shows
+      # whether its checks would stop a release. AWS also refuses other branches.
+      - name: Refuse any branch but main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Only main can be released."
+            exit 1
+          fi
+
+      - name: Get the code and its tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out the version
+        env:
+          KIND: ${{ inputs.kind }}
+        run: |
+          version=$(git tag --list | bash .github/scripts/next_version.sh "$KIND")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Get the checked image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-image
+          path: ${{ runner.temp }}
+
+      - name: Load the image
+        run: docker load --input "$RUNNER_TEMP/image.tar"
+
+      # The role can only store images. The account number is hidden in the public log.
+      - name: Sign in to AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      # ECR's tags are immutable, so this fails rather than replace a released image.
+      - name: Store the image
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker tag "$REPOSITORY:ci" "$registry/$REPOSITORY:$VERSION"
+          docker push "$registry/$REPOSITORY:$VERSION"
+
+      # Last, so that a number is used only by an image that was stored.
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api "repos/$GITHUB_REPOSITORY/git/refs"
+          --raw-field ref="refs/tags/v$VERSION" --raw-field sha="$GITHUB_SHA" --silent
+
+      - name: Show the new version
+        run: echo "Stored $REPOSITORY version $VERSION." >> "$GITHUB_STEP_SUMMARY"
