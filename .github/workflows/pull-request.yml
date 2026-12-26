@@ -1,0 +1,26 @@
+name: Pull request
+
+# "edited" checks again when only the title changes.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+# The job reads only the title, which comes with the event.
+permissions: {}
+
+jobs:
+  title:
+    name: Check the title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The number links the change to its issue in RJ-4/spend-cairn. The title is passed as a
+      # variable, because text put straight into the script could run as a command.
+      - name: Check that the title starts with an issue number
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if ! [[ "$TITLE" =~ ^[1-9][0-9]*\ \|\ [^\ ] ]]; then
+            echo "::error::Start the title with the issue number, for example: 50 | Add the check script"
+            exit 1
+          fi
