@@ -73,6 +73,12 @@ uv run python scripts/measure_memory.py
 
 Each run starts a new server, calls `/health`, waits 10 seconds, reads the memory of the server process and stops it. On Windows the virtual environment also keeps a small launcher process of about 6 MiB, which is not counted.
 
+## Server image
+
+The server runs this service from a Docker image, built from the `Dockerfile`: Python 3.13 and the packages of `uv.lock`, without the development ones. It runs as an account without rights and listens on port 8000. Only the files named in `.dockerignore` go into the build.
+
+On every push, GitHub builds the image on an ARM machine, as the server has, starts it, calls its health endpoint and scans it with Trivy. It needs no key and no database. The image is not stored. All high and critical findings are listed in the run, and those that have a fix fail it. You do not need Docker on your PC.
+
 ## Documents
 
 - [Specification](https://github.com/RJ-4/spend-cairn/blob/main/docs/spec.md)

@@ -14,6 +14,7 @@ A skeleton: a health endpoint, with LangGraph and the Claude library loaded but 
 | `spend_cairn_ai/tracing.py` | Keeps LangSmith tracing off |
 | `tests/` | pytest tests. `conftest.py` has the shared helper. |
 | `scripts/measure_memory.py` | Measures memory at rest. The figures are in `README.md`. |
+| `Dockerfile`, `.dockerignore` | The server image. CI builds, starts and scans it. Docker is not needed on the PC. |
 
 The code runs from this folder. There is no package to build.
 
@@ -43,6 +44,7 @@ Sections 7 and 8 of the design explain these.
 - **Conversations:** only add to them, never edit earlier content. Put today's date in the user message, not in the system prompt.
 - **Claude API:** the model name comes from configuration. Section 7 of the design lists the settings that matter. Check the stop reason before reading an answer.
 - **LangSmith:** tracing is off by default. For real users, send only what section 8.5 of the design allows. `LANGSMITH_GATEWAY` is separate from tracing and sends Claude calls through LangSmith, so pass `base_url` explicitly when creating the Claude client: it wins over the variable.
+- **Server image:** it gets only `pyproject.toml`, `uv.lock` and `spend_cairn_ai/`. A new file or folder that the service needs goes into both `Dockerfile` and `.dockerignore`.
 - **Memory:** the service has a 400 MB limit, so use one process and think before adding a large library.
 - **Docstrings:** every module, class and function has one, private and test ones too, in Google style. Say the purpose and use `Args:`, `Returns:` and `Raises:`. If nothing is raised, write "Raises: Nothing."
 

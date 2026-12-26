@@ -1,0 +1,10 @@
+# Docker gets only the files named here, so that a secret file on a PC can never get into
+# an image. A new file that the build needs must be added.
+**
+!pyproject.toml
+!uv.lock
+!spend_cairn_ai
+
+# Never, also inside the folders above.
+**/.env*
+**/__pycache__
