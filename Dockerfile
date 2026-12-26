@@ -14,6 +14,9 @@ RUN uv sync --locked --no-dev
 
 # What runs on the server: Python, the packages and the service. uv stays behind.
 FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+# The service never installs anything, and the copies of libraries inside pip have known
+# flaws, so pip is removed.
+RUN python -m pip uninstall --yes pip
 # An account without rights, so that a fault in the program cannot change the image's files.
 RUN useradd --system --no-create-home --uid 10001 app
 WORKDIR /app
