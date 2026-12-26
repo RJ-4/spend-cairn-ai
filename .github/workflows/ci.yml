@@ -44,6 +44,62 @@ jobs:
           path: build/
           retention-days: 14
 
+  image:
+    name: Server image
+    # ARM, the same processor type as the server.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      TRIVY_VERSION: 0.77.0
+      # The checksum of the ARM file, from that release. Change both together.
+      TRIVY_SHA256: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Built to prove that it can be, and never stored.
+      - name: Build the image
+        run: docker build --tag spend-cairn-ai:ci .
+
+      # It must answer as healthy, and must not run as root.
+      - name: Start the image and call its health endpoint
+        run: |
+          docker run --detach --name app --publish 127.0.0.1:8000:8000 spend-cairn-ai:ci
+          for attempt in $(seq 30); do
+            if curl -fsS http://localhost:8000/health | grep -q '"status":"UP"'; then
+              test "$(docker exec app id -u)" != 0
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app
+          exit 1
+
+      # The same checks on the download as in the Trivy job below, with the ARM file.
+      - name: Install Trivy
+        working-directory: ${{ runner.temp }}
+        run: |
+          file="trivy_${TRIVY_VERSION}_Linux-ARM64.tar.gz"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${file}"
+          echo "${TRIVY_SHA256}  ${file}" | sha256sum --check
+          tar -xzf "$file" trivy
+
+      # The image holds an operating system too. Its flaws often have no fix yet, so they
+      # are listed here and do not fail the run (decision 0007 in spend-cairn).
+      - name: List all high and critical findings in the image
+        run: >
+          "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL
+          --no-progress --disable-telemetry --skip-version-check spend-cairn-ai:ci
+
+      # A finding that has a fix stops the build (SEC-7).
+      - name: Fail on findings that have a fix
+        run: >
+          "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL
+          --ignore-unfixed --exit-code 1 --no-progress --disable-telemetry --skip-version-check
+          spend-cairn-ai:ci
+
   semgrep:
     name: Semgrep
     runs-on: ubuntu-latest
